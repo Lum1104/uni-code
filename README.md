@@ -10,15 +10,11 @@ uni-code unifies that state into one canonical, local, searchable store — so s
 $ uni search "playwright"
 codex        Desktop/atoms        2026-03-29  019d38f3-f  tool_call:web_search
   … site:«playwright».dev passWithNoTests «playwright» config official docs …
-claude-code  opensource/Egonex    2026-05-28  7130635f-6  message:assistant
-  … CI 大概 5 分钟构建 + 部署,同时把 «playwright» 测试一并推了 …
-
-$ uni search "隔离机制"
-claude-code  opensource/7x24-sourcing-…  2026-07-06  638fc5cb-2  meta
-  讨论«隔离机制»的目的和优化方案
+claude-code  opensource/Egonex    2026-05-28  7130635f-6  tool_call:Bash
+  … npx «playwright» test --project=chromium before pushing the CI fix …
 ```
 
-One query, every agent, English and Chinese, messages and shell commands alike.
+One query, every agent — messages, reasoning, shell commands, and tool output alike.
 
 > **Status: experimental.** The core is proven — two production adapters (Claude Code, Codex) ingesting real stores with tolerant parsers — but the surface will change. v1 targets Claude Code + Codex; more agents follow.
 
@@ -102,6 +98,12 @@ The architecture is hub-and-spoke: native stores are never written; per-agent ad
 ### Chinese / CJK search built in
 
 Most embedded full-text engines silently fail on Chinese: the default tokenizer can't segment CJK text, so a word buried in a sentence is unfindable, and trigram indexes can't serve two-character words (部署, 优化, 隔离 — most Chinese dev vocabulary). uni-code indexes every CJK run as overlapping character bigrams and transforms queries symmetrically, giving exact-substring matching for any CJK term of ≥2 characters, in mixed Chinese/English queries too. English/code text is untouched, and the index migrates itself when the scheme changes.
+
+```
+$ uni search "隔离机制"
+claude-code  opensource/7x24-sourcing-…  2026-07-06  638fc5cb-2  meta
+  讨论«隔离机制»的目的和优化方案
+```
 
 ## Roadmap
 
