@@ -1,0 +1,11 @@
+{"timestamp":"2026-01-05T11:00:00.000Z","type":"session_meta","payload":{"id":"bbbbbbbb-1111-2222-3333-444444444444","timestamp":"2026-01-05T11:00:00.000Z","cwd":"/Users/demo/quokka","originator":"codex_cli_rs","cli_version":"0.99.0","source":"cli","git":{"commit_hash":"deadbeef","branch":"main","repository_url":"https://github.com/demo/quokka.git"}}}
+{"timestamp":"2026-01-05T11:00:01.000Z","type":"turn_context","payload":{"cwd":"/Users/demo/quokka","model":"gpt-5.2-codex","approval_policy":"on-request"}}
+{"timestamp":"2026-01-05T11:00:02.000Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"<user_instructions>be terse</user_instructions>"}]}}
+{"timestamp":"2026-01-05T11:00:03.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Refactor the quokka_deploy_manifest schema"}]}}
+{"timestamp":"2026-01-05T11:00:04.000Z","type":"response_item","payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"Plan: inspect the schema first."}]}}
+{"timestamp":"2026-01-05T11:00:05.000Z","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"rg\",\"quokka_deploy_manifest\"]}","call_id":"c1"}}
+{"timestamp":"2026-01-05T11:00:06.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"c1","output":"src/manifest.rs:12: quokka_deploy_manifest"}}
+{"timestamp":"2026-01-05T11:00:07.000Z","type":"event_msg","payload":{"type":"agent_message","message":"Schema refactored."}}
+{"timestamp":"2026-01-05T11:00:07.500Z","type":"event_msg","payload":{"type":"token_count","info":{"total_tokens":1234}}}
+{"timestamp":"2026-01-05T11:00:08.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Schema refactored."}]}}
+{"timestamp":"2026-01-05T11:00:09.000Z","type":"compacted","payload":{"message":"history compacted"}}
