@@ -127,7 +127,7 @@ Hub-and-spoke. Native stores are never written; per-agent adapters map each undo
 - **No bidirectional sync.** Translating one agent's session into another's native format is N×N, lossy, and breaks on every release. Write-back is always a *generated artifact* an agent consumes on its own terms.
 - **Lossy-but-useful core + raw sidecar.** The canonical model keeps the common core; every source line survives verbatim in a `raw` column, so no mapping decision is irreversible.
 - **Tolerant by construction.** Native formats are undocumented and change silently. Malformed lines are quarantined and counted, unknown record types are kept as opaque events — parsing never hard-fails on content.
-- **The store is a derived cache.** Delete it and nothing is lost; re-ingest rebuilds it from the native stores.
+- **The store is a derived cache — that outlives the agents' own memory.** Delete it and re-ingest rebuilds everything the native stores still hold; and since agents prune their own history over time, the store often remembers sessions the agents have already forgotten.
 - **Local-only, no telemetry.** Transcripts contain secrets. The store is `0600` and nothing ever leaves the machine — the MCP server is stdio to a local process.
 - **No daemon.** Incremental ingest on invocation, like `git status`.
 
