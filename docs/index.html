@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>uni-code — one memory for all your coding agents</title>
+<meta name="description" content="Every coding agent on your machine keeps its own history in its own format. uni-code indexes all of it into one local, searchable store and serves it back to every agent over MCP — search, handoff, and true cross-agent resume.">
+<meta property="og:title" content="uni-code — one memory for all your coding agents">
+<meta property="og:description" content="Ask Codex about the bug you fixed in Claude Code. Local, read-only, zero dependencies.">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://lum1104.github.io/uni-code/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231C2433'/%3E%3Crect x='12' y='28' width='40' height='8' rx='4' fill='%23EFF1EC'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #EFF1EC;
+    --card: #FAFBF8;
+    --ink: #1C2433;
+    --ink-2: #565E6F;
+    --rule: #C9CEC4;
+    --ochre: #B96D1D;
+    --jade: #1E7A63;
+    --hi: #F5E04B;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #12161F;
+      --card: #181D28;
+      --ink: #E9EBE5;
+      --ink-2: #9AA1B0;
+      --rule: #2C3342;
+      --ochre: #E0953F;
+      --jade: #43B18E;
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--jade); }
+  :focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; border-radius: 2px; }
+  ::selection { background: var(--hi); color: #1C2433; }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- header ---------- */
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 0 18px;
+  }
+  .mark {
+    display: flex; align-items: baseline; gap: 12px;
+    font-family: var(--mono); font-size: 17px; font-weight: 700; letter-spacing: -0.01em;
+    text-decoration: none;
+  }
+  .mark .yi {
+    display: inline-block; width: 26px; height: 7px; border-radius: 3.5px;
+    background: var(--ink); transform: translateY(-3px);
+  }
+  .top nav { display: flex; gap: 22px; font-family: var(--mono); font-size: 13.5px; }
+  .top nav a { color: var(--ink-2); text-decoration: none; }
+  .top nav a:hover { color: var(--ink); }
+
+  /* ---------- hero ---------- */
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr);
+    gap: 48px; align-items: center;
+    padding: 64px 0 72px;
+  }
+  .kicker {
+    font-family: var(--mono); font-size: 13px; color: var(--ink-2);
+    letter-spacing: 0.02em; margin-bottom: 18px;
+  }
+  h1 {
+    font-size: clamp(2.1rem, 4.6vw, 3.4rem);
+    line-height: 1.08; letter-spacing: -0.022em; font-weight: 800;
+    text-wrap: balance;
+  }
+  h1 .h-claude { color: var(--ochre); }
+  h1 .h-codex { color: var(--jade); }
+  .hero .stroke {
+    width: 88px; height: 8px; border-radius: 4px; background: var(--ink);
+    margin: 26px 0 22px; transform-origin: left center;
+    animation: draw .7s cubic-bezier(.2,.7,.2,1) .15s backwards;
+  }
+  @keyframes draw { from { transform: scaleX(0); } }
+  .lede { color: var(--ink-2); max-width: 46ch; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+  .echo {
+    margin-top: 14px; font-size: 15px; color: var(--ink-2);
+  }
+  .echo .zh { font-weight: 600; color: var(--ink); }
+
+  .cta { margin-top: 30px; display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+  .cmd {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card); border: 1px solid var(--rule); border-radius: 8px;
+    padding: 11px 12px 11px 14px;
+    font-family: var(--mono); font-size: 13px;
+  }
+  .cmd code { overflow-x: auto; white-space: nowrap; flex: 1; scrollbar-width: none; }
+  .cmd code::-webkit-scrollbar { display: none; }
+  .cmd .p { color: var(--jade); user-select: none; }
+  .copy {
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
+    border: 1px solid var(--rule); background: transparent; color: var(--ink-2);
+    border-radius: 6px; padding: 5px 10px; cursor: pointer; flex-shrink: 0;
+  }
+  .copy:hover { color: var(--ink); border-color: var(--ink-2); }
+  .copy.ok { color: var(--jade); border-color: var(--jade); }
+  .cta .alt { font-size: 13.5px; color: var(--ink-2); font-family: var(--mono); }
+
+  /* ---------- terminal panes ---------- */
+  .pane {
+    background: var(--card); border: 1px solid var(--rule); border-radius: 10px;
+    overflow: hidden;
+  }
+  .pane-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 14px; border-bottom: 1px solid var(--rule);
+    font-family: var(--mono); font-size: 12px; color: var(--ink-2);
+  }
+  .tag {
+    display: inline-flex; align-items: center; gap: 7px; font-weight: 600;
+  }
+  .tag i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .tag.codex i { background: var(--jade); }
+  .tag.claude i { background: var(--ochre); }
+  .replay {
+    font-family: var(--mono); font-size: 11.5px; border: 0; background: none;
+    color: var(--ink-2); cursor: pointer; padding: 2px 4px;
+  }
+  .replay:hover { color: var(--ink); }
+  .pane-body {
+    padding: 16px 16px 18px;
+    font-family: var(--mono); font-size: 13px; line-height: 1.75;
+    overflow-x: auto;
+  }
+  .row { display: flex; gap: 12px; }
+  .who { flex-shrink: 0; width: 62px; color: var(--ink-2); font-size: 12px; padding-top: 1px; text-align: right; }
+  .who.codex { color: var(--jade); font-weight: 700; }
+  .who.claude { color: var(--ochre); font-weight: 700; }
+  .msg { min-width: 0; }
+  .dim { color: var(--ink-2); }
+  .hit {
+    background: linear-gradient(var(--hi), var(--hi)) no-repeat 0 0;
+    background-size: 100% 100%;
+    color: #1C2433; border-radius: 2px; padding: 0 2px;
+  }
+  .gap { height: 10px; }
+
+  /* demo animation */
+  .demo .line { animation: rise .4s cubic-bezier(.2,.7,.2,1) both; }
+  .demo .line:nth-child(1) { animation-delay: .5s; }
+  .demo .line:nth-child(2) { animation-delay: .7s; }
+  .demo .line:nth-child(3) { animation-delay: 1.7s; }
+  .demo .line:nth-child(4) { animation-delay: 2.4s; }
+  .demo .line:nth-child(5) { animation-delay: 2.9s; }
+  .demo .line:nth-child(6) { animation-delay: 3.7s; }
+  .demo .swipe {
+    background: linear-gradient(var(--hi), var(--hi)) no-repeat 0 0;
+    background-size: 0% 100%; color: inherit;
+    border-radius: 2px; padding: 0 2px;
+    animation: swipe .5s ease-out 3s forwards;
+  }
+  @keyframes swipe { to { background-size: 100% 100%; color: #1C2433; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(7px); } }
+
+  /* ---------- sections ---------- */
+  section { padding: 34px 0; }
+  .rule-title {
+    display: flex; align-items: center; gap: 16px; margin-bottom: 26px;
+  }
+  .rule-title .yi { width: 26px; height: 6px; border-radius: 3px; background: var(--ink); flex-shrink: 0; }
+  .rule-title h2 {
+    font-size: 13.5px; font-family: var(--mono); font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2);
+  }
+  .rule-title:after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+
+  /* status table */
+  .status-note { font-size: 14px; color: var(--ink-2); margin: -14px 0 20px; max-width: 62ch; }
+  .status-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--rule);
+  }
+  .stat {
+    padding: 18px 18px 16px 2px; border-bottom: 1px solid var(--rule);
+    font-family: var(--mono);
+  }
+  .stat b { display: block; font-size: clamp(1.3rem, 2.4vw, 1.7rem); font-weight: 700; letter-spacing: -0.02em; }
+  .stat span { font-size: 12px; color: var(--ink-2); }
+
+  /* features */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card h3 { font-size: 17.5px; letter-spacing: -0.01em; }
+  .card > p { font-size: 14px; color: var(--ink-2); }
+  .card .pane-body { font-size: 12.5px; }
+  .fn { font-size: 12px; color: var(--ink-2); font-family: var(--mono); }
+  .fn .b { color: var(--ink); font-weight: 600; }
+
+  /* how it works */
+  .how { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 4fr); gap: 48px; align-items: center; }
+  .merge { width: 100%; height: auto; display: block; }
+  .merge text { font-family: var(--mono); font-size: 12.5px; fill: var(--ink-2); }
+  .merge text.strong { fill: var(--ink); font-weight: 700; }
+  .principles { list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14.5px; }
+  .principles li { display: flex; gap: 12px; align-items: baseline; }
+  .principles .yi {
+    flex-shrink: 0; width: 14px; height: 4px; border-radius: 2px;
+    background: var(--ink); transform: translateY(-3px);
+  }
+  .principles b { font-weight: 650; }
+  .principles .sub { color: var(--ink-2); }
+  .page-promise { margin-top: 18px; font-size: 12.5px; font-family: var(--mono); color: var(--ink-2); }
+
+  /* install */
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+  .tools code {
+    font-family: var(--mono); font-size: 12.5px; padding: 4px 10px;
+    border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); background: var(--card);
+  }
+  .installs { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .install h3 { font-size: 14px; margin-bottom: 8px; font-weight: 650; }
+  .install h3 small { color: var(--ink-2); font-weight: 400; }
+  .install .cmd { align-items: flex-start; }
+  .install .cmd code { white-space: pre; line-height: 1.7; }
+  .req { margin-top: 20px; font-size: 13px; color: var(--ink-2); }
+
+  /* footer */
+  footer { margin-top: 40px; border-top: 1px solid var(--rule); }
+  .foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 26px 0 40px; font-family: var(--mono); font-size: 13px; color: var(--ink-2);
+    flex-wrap: wrap;
+  }
+  .foot nav { display: flex; gap: 18px; }
+  .foot a { text-decoration: none; }
+  .foot a:hover { color: var(--ink); text-decoration: underline; }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 920px) {
+    .hero { grid-template-columns: 1fr; gap: 36px; padding: 44px 0 52px; }
+    .cards { grid-template-columns: 1fr; }
+    .how { grid-template-columns: 1fr; gap: 30px; }
+    .installs { grid-template-columns: 1fr; }
+    .status-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .hero .stroke, .demo .line { animation: none; }
+    .demo .swipe { animation: none; background-size: 100% 100%; color: #1C2433; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="mark" href="#"><span class="yi" aria-hidden="true"></span>uni-code</a>
+  <nav>
+    <a href="https://github.com/Lum1104/uni-code">GitHub ↗</a>
+    <a href="https://www.npmjs.com/package/@yuxianglin/uni-code">npm ↗</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <div>
+      <p class="kicker">for people who run more than one coding agent</p>
+      <h1>Ask <span class="h-codex">Codex</span> about the bug you fixed in <span class="h-claude">Claude&nbsp;Code</span>.</h1>
+      <div class="stroke" aria-hidden="true"></div>
+      <p class="lede">Every agent on your machine keeps its own history, in its own format, invisible to the others. uni-code indexes all of it into <strong>one local, searchable store</strong> and serves it back to every agent over MCP — search, handoff, and true cross-agent resume.</p>
+      <p class="echo">Switch back and forth. Nothing gets left behind. <span class="zh" lang="zh">切换自如，不落一事。</span></p>
+      <div class="cta">
+        <div class="cmd">
+          <span class="p">$</span>
+          <code id="cmd-hero">claude mcp add uni-code -- npx -y @yuxianglin/uni-code mcp</code>
+          <button class="copy" data-copy="cmd-hero" type="button">Copy</button>
+        </div>
+        <p class="alt">also: <a href="#install">Codex, Claude Code plugin, plain CLI ↓</a></p>
+      </div>
+    </div>
+
+    <div class="pane demo-pane">
+      <div class="pane-head">
+        <span class="tag codex"><i aria-hidden="true"></i>codex · tuesday 09:14</span>
+        <button class="replay" type="button" data-replay>↺ replay</button>
+      </div>
+      <div class="pane-body demo" id="demo">
+        <div class="line row"><span class="who">you</span><span class="msg">how did we fix that playwright timeout? pretty sure that was a Claude Code session last week</span></div>
+        <div class="line gap"></div>
+        <div class="line row"><span class="who dim">⚙</span><span class="msg dim">resume_session → uni-code</span></div>
+        <div class="line row"><span class="who"></span><span class="msg"><span class="swipe">claude-code · f3a9c2d1</span> <span class="dim">· oss/atlas-ui · 2026-05-28 · compaction summary + live window</span></span></div>
+        <div class="line gap"></div>
+        <div class="line row"><span class="who codex">codex</span><span class="msg">Found it — you pinned the webServer timeout in <span class="dim">playwright.config.ts</span> and added one retry for chromium. Want the same fix here?</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="numbers">
+    <div class="rule-title"><span class="yi" aria-hidden="true"></span><h2>Measured, not estimated</h2></div>
+    <p class="status-note">One real MacBook (Apple M4, Node 24), the author's actual agent history — not synthetic fixtures.</p>
+    <div class="status-grid">
+      <div class="stat"><b>760 files</b><span>native sessions · 392 MB on disk</span></div>
+      <div class="stat"><b>81,414</b><span>events indexed · 759 sessions</span></div>
+      <div class="stat"><b>≈87M tokens</b><span>of verbatim work history</span></div>
+      <div class="stat"><b>0</b><span>unparseable lines quarantined</span></div>
+      <div class="stat"><b>~35 s</b><span>first full ingest</span></div>
+      <div class="stat"><b>&lt;1 s</b><span>every incremental refresh</span></div>
+      <div class="stat"><b>5–50 ms</b><span>per search, English and CJK</span></div>
+      <div class="stat"><b>1 file</b><span>~/.uni-code/store.db · SQLite + FTS5</span></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="rule-title"><span class="yi" aria-hidden="true"></span><h2>What your agents can do now</h2></div>
+    <div class="cards">
+
+      <div class="card">
+        <h3>One search, every agent</h3>
+        <p>Messages, reasoning, shell commands, tool output — ranked across all agents at once.</p>
+        <div class="pane"><div class="pane-body">
+          <div class="dim">$ uni search "playwright"</div>
+          <div><span class="tag codex"><i aria-hidden="true"></i>codex</span>&nbsp;&nbsp;projects/webshop&nbsp;&nbsp;<span class="dim">0195aa1c-7</span></div>
+          <div class="dim">&nbsp;&nbsp;… site:<span class="hit">playwright</span>.dev config official docs …</div>
+          <div><span class="tag claude"><i aria-hidden="true"></i>claude-code</span>&nbsp;&nbsp;oss/atlas-ui&nbsp;&nbsp;<span class="dim">f3a9c2d1-8</span></div>
+          <div class="dim">&nbsp;&nbsp;… npx <span class="hit">playwright</span> test --project=chromium …</div>
+        </div></div>
+      </div>
+
+      <div class="card">
+        <h3>Resume across agents</h3>
+        <p>A native <code>--resume</code> reloads the last compaction summary plus the live window after it. uni-code rebuilds exactly that from the native files — for any agent.</p>
+        <div class="pane"><div class="pane-body">
+          <div class="dim">⚙ resume_session · claude-code f3a9c2d1</div>
+          <div class="gap"></div>
+          <div><span class="hit">## Context up to the last compaction</span></div>
+          <div class="dim">the source agent's own summary, verbatim</div>
+          <div class="gap"></div>
+          <div><span class="hit">## Live window</span> <span class="dim">— everything after it</span></div>
+        </div></div>
+        <p class="fn">no LLM involved — the only summary shipped is the one the source agent already wrote</p>
+      </div>
+
+      <div class="card">
+        <h3 lang="zh">中文检索，一等公民</h3>
+        <p>Default tokenizers can't segment Chinese, and trigram engines can't serve two-character words like <span lang="zh">部署</span> or <span lang="zh">隔离</span>. uni-code indexes CJK as overlapping bigrams — exact substring matching, mixed-language queries included.</p>
+        <div class="pane"><div class="pane-body">
+          <div class="dim">$ uni search "隔离机制"</div>
+          <div><span class="tag claude"><i aria-hidden="true"></i>claude-code</span>&nbsp;&nbsp;work/sandbox-runner</div>
+          <div lang="zh">&nbsp;&nbsp;讨论<span class="hit">隔离机制</span>的目的和优化方案</div>
+        </div></div>
+        <p class="fn" lang="zh">隔离机制 → <span class="b">隔离 · 离机 · 机制</span></p>
+      </div>
+
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="rule-title"><span class="yi" aria-hidden="true"></span><h2>How it works</h2></div>
+    <div class="how">
+      <svg class="merge" viewBox="0 0 620 210" role="img" aria-label="Diagram: the Claude Code and Codex native stores merge, read-only, into one SQLite store, which is served back to every agent over MCP.">
+        <text x="14" y="48">~/.claude</text>
+        <text x="14" y="178">~/.codex</text>
+        <text x="14" y="66" opacity="0.65">read-only, always</text>
+        <text x="14" y="196" opacity="0.65">read-only, always</text>
+        <path d="M 110 42 C 220 42, 200 105, 292 105" fill="none" stroke="var(--ochre)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M 110 172 C 220 172, 200 105, 292 105" fill="none" stroke="var(--jade)" stroke-width="3" stroke-linecap="round"/>
+        <rect x="296" y="99" width="112" height="12" rx="6" fill="var(--ink)"/>
+        <text x="296" y="86" class="strong">store.db</text>
+        <text x="296" y="134" opacity="0.8">one SQLite file · FTS5</text>
+        <path d="M 424 105 L 488 105" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round"/>
+        <text x="500" y="98" class="strong">MCP</text>
+        <text x="500" y="116">→ every agent</text>
+      </svg>
+      <ul class="principles">
+        <li><span class="yi" aria-hidden="true"></span><span><b>Native stores are read-only.</b> <span class="sub">uni-code never writes into an agent's directory.</span></span></li>
+        <li><span class="yi" aria-hidden="true"></span><span><b>Everything stays local.</b> <span class="sub">No network, no telemetry; the store is chmod 0600.</span></span></li>
+        <li><span class="yi" aria-hidden="true"></span><span><b>Zero runtime dependencies.</b> <span class="sub">Node's built-in SQLite; the MCP server is hand-rolled JSON-RPC.</span></span></li>
+        <li><span class="yi" aria-hidden="true"></span><span><b>No daemon.</b> <span class="sub">Incremental re-ingest on each query, like <code>git status</code>.</span></span></li>
+        <li><span class="yi" aria-hidden="true"></span><span><b>A derived cache that outlives the agents' own memory.</b> <span class="sub">Agents prune their history; the store remembers.</span></span></li>
+      </ul>
+    </div>
+    <p class="page-promise">this page keeps the same promise — no external fonts, scripts, or trackers. view source.</p>
+  </section>
+
+  <section id="install">
+    <div class="rule-title"><span class="yi" aria-hidden="true"></span><h2>Install</h2></div>
+    <div class="tools">
+      <code>search_history</code><code>list_sessions</code><code>read_session</code><code>get_handoff</code><code>resume_session</code>
+    </div>
+    <div class="installs">
+      <div class="install">
+        <h3>Claude Code <small>— as an MCP server</small></h3>
+        <div class="cmd"><span class="p">$</span><code id="c1">claude mcp add uni-code -- npx -y @yuxianglin/uni-code mcp</code><button class="copy" data-copy="c1" type="button">Copy</button></div>
+      </div>
+      <div class="install">
+        <h3>Codex</h3>
+        <div class="cmd"><span class="p">$</span><code id="c2">codex mcp add uni-code -- npx -y @yuxianglin/uni-code mcp</code><button class="copy" data-copy="c2" type="button">Copy</button></div>
+      </div>
+      <div class="install">
+        <h3>Claude Code <small>— as a plugin, with a recall skill</small></h3>
+        <div class="cmd"><span class="p">›</span><code id="c3">/plugin marketplace add Lum1104/uni-code
+/plugin install uni-code@uni-code</code><button class="copy" data-copy="c3" type="button">Copy</button></div>
+      </div>
+      <div class="install">
+        <h3>CLI <small>— same store, for humans</small></h3>
+        <div class="cmd"><span class="p">$</span><code id="c4">npx @yuxianglin/uni-code search "that bug from last week"</code><button class="copy" data-copy="c4" type="button">Copy</button></div>
+      </div>
+    </div>
+    <p class="req">Node ≥ 22.5 · works with Cursor and any other MCP client (stdio: <code>npx -y @yuxianglin/uni-code mcp</code>) · run <code>npx @yuxianglin/uni-code ingest</code> once to warm a large history.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>一 · MIT © 2026 Lum1104</span>
+    <nav>
+      <a href="https://github.com/Lum1104/uni-code">GitHub</a>
+      <a href="https://www.npmjs.com/package/@yuxianglin/uni-code">npm</a>
+      <a href="https://github.com/Lum1104/uni-code/blob/main/docs/SPEC.md">Spec</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  for (const btn of document.querySelectorAll(".copy")) {
+    btn.addEventListener("click", async () => {
+      const text = document.getElementById(btn.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        document.execCommand("copy"); ta.remove();
+      }
+      btn.textContent = "Copied"; btn.classList.add("ok");
+      setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("ok"); }, 1400);
+    });
+  }
+  document.querySelector("[data-replay]").addEventListener("click", () => {
+    const demo = document.getElementById("demo");
+    const clone = demo.cloneNode(true);
+    demo.replaceWith(clone);
+    clone.id = "demo";
+  });
+</script>
+
+</body>
+</html>
