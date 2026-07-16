@@ -2,7 +2,7 @@
   "mcpServers": {
     "uni-code": {
       "command": "npx",
-      "args": ["-y", "uni-code", "mcp"]
+      "args": ["-y", "@yuxianglin/uni-code", "mcp"]
     }
   }
 }

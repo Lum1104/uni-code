@@ -1,7 +1,7 @@
 # Publishes to npm via trusted publishing (OIDC) — no token secret anywhere.
 #
 # One-time setup (after the package exists on npm):
-#   npmjs.com → package "uni-code" → Settings → Trusted publisher →
+#   npmjs.com → package "@yuxianglin/uni-code" → Settings → Trusted publisher →
 #   GitHub Actions · owner: Lum1104 · repo: uni-code · workflow: release.yml
 #
 # Releasing:

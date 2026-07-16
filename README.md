@@ -1,6 +1,6 @@
 # uni-code
 
-[![ci](https://github.com/Lum1104/uni-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Lum1104/uni-code/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/uni-code)](https://www.npmjs.com/package/uni-code)
+[![ci](https://github.com/Lum1104/uni-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Lum1104/uni-code/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40yuxianglin%2Funi-code)](https://www.npmjs.com/package/@yuxianglin/uni-code)
 
 **Switch back and forth between Claude Code, Codex, and beyond — nothing gets left behind.**
 
@@ -20,7 +20,7 @@ Codex:  Found it — oss/atlas-ui, 2026-05-28, in Claude Code: you pinned the we
 
 ## Install
 
-Everything ships as one npm package — `uni-code`, Node ≥ 22.5, **zero runtime dependencies** (it runs on Node's built-in SQLite).
+Everything ships as one npm package — `@yuxianglin/uni-code`, Node ≥ 22.5, **zero runtime dependencies** (it runs on Node's built-in SQLite).
 
 **Claude Code, as a plugin** — MCP tools plus a recall skill that teaches Claude when to use them:
 
@@ -32,21 +32,21 @@ Everything ships as one npm package — `uni-code`, Node ≥ 22.5, **zero runtim
 **Claude Code, as a plain MCP server:**
 
 ```sh
-claude mcp add uni-code -- npx -y uni-code mcp
+claude mcp add uni-code -- npx -y @yuxianglin/uni-code mcp
 ```
 
 **Codex:**
 
 ```sh
-codex mcp add uni-code -- npx -y uni-code mcp
+codex mcp add uni-code -- npx -y @yuxianglin/uni-code mcp
 ```
 
-**Cursor or any other MCP client:** stdio server, command `npx`, args `-y uni-code mcp`.
+**Cursor or any other MCP client:** stdio server, command `npx`, args `-y @yuxianglin/uni-code mcp`.
 
 Then warm the index once (a big history takes ~30 s the first time; every refresh after that is incremental and automatic):
 
 ```sh
-npx uni-code ingest
+npx @yuxianglin/uni-code ingest
 ```
 
 Registration goes through each agent's own CLI — uni-code never edits your agents' config, and never writes into their data directories.
@@ -65,7 +65,7 @@ Every query re-ingests changed native files before answering (instant when warm)
 
 ## CLI
 
-The same store, for humans. Use `npx uni-code <cmd>`, or `npm i -g uni-code` for a global `uni`:
+The same store, for humans. Use `npx @yuxianglin/uni-code <cmd>`, or `npm i -g @yuxianglin/uni-code` for a global `uni`:
 
 | command | what it does |
 |---|---|

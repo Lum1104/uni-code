@@ -1,6 +1,9 @@
 {
-  "name": "uni-code",
+  "name": "@yuxianglin/uni-code",
   "version": "0.1.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Switch back and forth between Claude Code, Codex, and beyond — every agent's sessions in one searchable place, served to your agents over MCP.",
   "type": "module",
   "license": "MIT",

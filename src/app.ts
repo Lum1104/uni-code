@@ -21,8 +21,8 @@ Usage:
   uni search <query> [-n N] [-p P] [-a A]  Full-text search across every agent
 
 Register with an agent (uses each agent's own CLI — uni-code never edits agent config):
-  claude mcp add uni-code -- npx -y uni-code mcp
-  codex mcp add uni-code -- npx -y uni-code mcp
+  claude mcp add uni-code -- npx -y @yuxianglin/uni-code mcp
+  codex mcp add uni-code -- npx -y @yuxianglin/uni-code mcp
 
 Options:
   -n, --limit <N>     Max rows (sessions: 20, search: 15, log: 40; 0 = no limit)
