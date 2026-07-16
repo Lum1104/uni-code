@@ -1,6 +1,6 @@
 # uni-code
 
-[![ci](https://github.com/Lum1104/uni-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Lum1104/uni-code/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40yuxianglin%2Funi-code)](https://www.npmjs.com/package/@yuxianglin/uni-code)
+[![ci](https://github.com/Lum1104/uni-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Lum1104/uni-code/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/%40yuxianglin%2Funi-code)](https://www.npmjs.com/package/@yuxianglin/uni-code) [![site](https://img.shields.io/badge/site-lum.is--a.dev%2Funi--code-1E7A63)](https://lum.is-a.dev/uni-code/)
 
 **Switch back and forth between Claude Code, Codex, and beyond — nothing gets left behind.**
 
