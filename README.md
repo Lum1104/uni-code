@@ -4,6 +4,8 @@
 
 **Switch back and forth between Claude Code, Codex, and beyond — nothing gets left behind.**
 
+> Want to skip the reading? Everything below, on one screen: **[lum.is-a.dev/uni-code](https://lum.is-a.dev/uni-code/)**
+
 You fix a bug in Claude Code, switch to Codex an hour later, and it has never heard of the fix. Every coding agent keeps its sessions on your machine, in its own undocumented format, invisible to every other agent. uni-code indexes all of it into one local store and serves it back to your agents over MCP — so the agent you're in right now can recall what any agent did.
 
 ```
