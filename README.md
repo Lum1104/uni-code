@@ -1,22 +1,88 @@
 # uni-code
 
-**One local layer for your coding agents' history, context, and memory.**
+**Switch back and forth between Claude Code, Codex, and beyond — nothing gets left behind.**
 
-You use Claude Code today, Codex tomorrow, maybe Gemini CLI next week. Each one keeps its sessions, context, and memory in a different place, in a different, undocumented format — all on *your* machine, none of it shared. Switching agents means starting from zero: the new agent has never seen the bug you fixed an hour ago in the other one.
+You fix a bug in Claude Code, switch to Codex an hour later, and it has never heard of the fix. Every coding agent keeps its sessions on your machine, in its own undocumented format, invisible to every other agent. uni-code indexes all of it into one local store and serves it back to your agents over MCP — so the agent you're in right now can recall what any agent did.
 
-uni-code unifies that state into one canonical, local, searchable store — so switching agents stops feeling like switching brains.
+```
+You (in Codex):  how did we fix that playwright timeout? pretty sure that was a Claude Code session last week
+
+  ⚙ codex → uni-code · search_history("playwright timeout")
+  ⚙ codex → uni-code · read_session("f3a9c2d1-8")
+
+Codex:  Found it — oss/atlas-ui, 2026-05-28, in Claude Code: you pinned the webServer timeout in
+        playwright.config.ts and added one retry for chromium. Want me to apply the same fix here?
+```
+
+> **Status: experimental.** The core is proven on real stores (numbers below); the surface will still change. v1 covers Claude Code + Codex; more agents follow.
+
+## Install
+
+Everything ships as one npm package — `uni-code`, Node ≥ 22.5, **zero runtime dependencies** (it runs on Node's built-in SQLite).
+
+**Claude Code, as a plugin** — MCP tools plus a recall skill that teaches Claude when to use them:
+
+```
+/plugin marketplace add Lum1104/uni-code
+/plugin install uni-code@uni-code
+```
+
+**Claude Code, as a plain MCP server:**
+
+```sh
+claude mcp add uni-code -- npx -y uni-code mcp
+```
+
+**Codex:**
+
+```sh
+codex mcp add uni-code -- npx -y uni-code mcp
+```
+
+**Cursor or any other MCP client:** stdio server, command `npx`, args `-y uni-code mcp`.
+
+Then warm the index once (a big history takes ~30 s the first time; every refresh after that is incremental and automatic):
+
+```sh
+npx uni-code ingest
+```
+
+Registration goes through each agent's own CLI — uni-code never edits your agents' config, and never writes into their data directories.
+
+## What your agent can do with it
+
+The MCP server exposes three tools; agents reach for them on their own whenever you reference past work:
+
+| tool | the question it answers |
+|---|---|
+| `search_history` | "How did we fix X?" — ranked full-text search over every message, thought, shell command, and tool output, from every agent |
+| `list_sessions` | "What was I working on yesterday?" — unified recent-session list across agents |
+| `read_session` | "Show me that session" — one session's timeline, outcomes-end first |
+
+Every query re-ingests changed native files before answering (instant when warm), so results include the session you closed five minutes ago — in the *other* agent. No daemon, nothing to keep running.
+
+## CLI
+
+The same store, for humans. Use `npx uni-code <cmd>`, or `npm i -g uni-code` for a global `uni`:
+
+| command | what it does |
+|---|---|
+| `uni search <q>` | ranked full-text search — the same engine the agents use |
+| `uni sessions` | unified session list across agents, newest first |
+| `uni log <id>` | timeline of one session by id prefix |
+| `uni status` | agents found, files discovered, ingested vs pending, store size |
+| `uni ingest` | incremental, idempotent pull of the native stores |
+| `uni mcp` | the MCP server (stdio) — what the registrations above run |
+
+Flags: `-n/--limit`, `-p/--project` (`.` = current git root), `-a/--agent`, `--all` to include subagent transcripts.
 
 ```
 $ uni search "playwright"
-codex        Desktop/atoms        2026-03-29  019d38f3-f  tool_call:web_search
+codex        projects/webshop     2026-03-29  0195aa1c-7  tool_call:web_search
   … site:«playwright».dev passWithNoTests «playwright» config official docs …
-claude-code  opensource/Egonex    2026-05-28  7130635f-6  tool_call:Bash
+claude-code  oss/atlas-ui         2026-05-28  f3a9c2d1-8  tool_call:Bash
   … npx «playwright» test --project=chromium before pushing the CI fix …
 ```
-
-One query, every agent — messages, reasoning, shell commands, and tool output alike.
-
-> **Status: experimental.** The core is proven — two production adapters (Claude Code, Codex) ingesting real stores with tolerant parsers — but the surface will change. v1 targets Claude Code + Codex; more agents follow.
 
 ## Real-world numbers
 
@@ -25,53 +91,21 @@ Everything below was measured on a real developer machine (MacBook, Apple M4, No
 | metric | value |
 |---|---|
 | agents ingested | 2 (Claude Code, Codex incl. archived sessions) |
-| native session files | 759 files, **389 MB** on disk |
-| sessions / events after ingest | 758 sessions, **80,930 events** |
-| searchable text | **72.2M chars ≈ 18M tokens** |
-| raw archive (verbatim source lines) | **348.9M chars ≈ 87M tokens** |
-| full first ingest | **~34 s** (~11 MB/s end-to-end) |
-| incremental re-ingest (5 changed files) | **< 1 s** |
-| warm full-text search | **5–77 ms** per query |
-| store size (SQLite + FTS index) | 624 MB |
+| native session files | 760 files, **392 MB** on disk |
+| sessions / events after ingest | 759 sessions, **81,414 events** |
+| searchable text | **72.4M chars ≈ 18M tokens** |
+| raw archive (verbatim source lines) | **350.2M chars ≈ 87.5M tokens** |
+| full first ingest | **~35 s** (~11 MB/s end-to-end) |
+| incremental re-ingest | **< 1 s** |
+| warm full-text search | **5–50 ms** per query — ≈ 50 ms for the entire `uni search` process, English and CJK alike |
+| store size (SQLite + FTS index) | 582 MB |
 | unparseable lines quarantined | **0** |
 
 Token counts use the rough 4-chars-per-token heuristic for code-heavy English (Chinese runs denser, so the true number is higher). Put differently: this one laptop was already sitting on **~87M tokens** of agent work history that no single tool could see across.
 
-## Quickstart
-
-Requires Node ≥ 22.5 — uni-code uses the built-in `node:sqlite`, so the CLI has **zero runtime dependencies**.
-
-```sh
-npm install && npm run build       # (npm package coming: npm i -g uni-code)
-node dist/cli.js status            # what agents are on this machine
-node dist/cli.js ingest            # pull native stores into ~/.uni-code/store.db
-node dist/cli.js search "that bug" # full-text search across every agent
-```
-
-## Commands
-
-| command | what it does | example |
-|---|---|---|
-| `uni status` | agents found, files discovered, ingested vs pending, store size | `uni status` |
-| `uni ingest` | incremental, idempotent pull of native stores; safe to run any time | `uni ingest -a codex` |
-| `uni sessions` | unified session list across agents, newest first | `uni sessions -p . -n 30` |
-| `uni log <id>` | timeline of one session (messages, thinking, tool calls) by id prefix | `uni log 638fc5cb -n 0` |
-| `uni search <q>` | ranked full-text search over messages, thinking, commands, tool output | `uni search "优化 token" -p Egonex` |
-
-Common flags: `-n/--limit` rows, `-p/--project` path filter (`.` = current git root), `-a/--agent`, `--all` to include subagent transcripts.
-
 ## How it works
 
-"History, context, memory" is really four problems, each wanting a different strategy:
-
-| plane | examples | strategy |
-|---|---|---|
-| **sessions / history** | `~/.claude/projects/**.jsonl`, `~/.codex/sessions/**.jsonl` | one-way ingest → canonical store *(shipped)* |
-| **memory** | durable facts, preferences, decisions | MCP server over the store, derived from real sessions *(planned)* |
-| **handoff** | "continue this in another agent" | generated context bundles *(planned)* |
-| **instructions / config** | `CLAUDE.md`, `AGENTS.md`, `.cursor/rules`, MCP configs | single source, projected out *(planned)* |
-
-The architecture is hub-and-spoke: native stores are never written; per-agent adapters map each format into one canonical model; everything downstream consumes the store.
+Hub-and-spoke. Native stores are never written; per-agent adapters map each undocumented format into one canonical model; the MCP server and CLI both read the same store.
 
 ```
 ~/.claude   ~/.codex   (~/.gemini, ~/.cursor, … later)     native stores — READ-ONLY
@@ -80,9 +114,9 @@ The architecture is hub-and-spoke: native stores are never written; per-agent ad
           ▼
    ~/.uni-code/store.db     SQLite + FTS5 — canonical sessions & events
           │
-     ├──► CLI            status · ingest · sessions · log · search
-     ├──► MCP server     memory_search · session_recall · handoff_pull   (planned)
-     └──► projections    HANDOFF.md bundles, AGENTS.md/CLAUDE.md          (planned)
+     ├──► MCP server    search_history · list_sessions · read_session   (uni mcp)
+     ├──► CLI           status · ingest · sessions · log · search
+     └──► projections   handoff bundles, memory distillation            (planned)
 ```
 
 ### Design principles
@@ -92,7 +126,7 @@ The architecture is hub-and-spoke: native stores are never written; per-agent ad
 - **Lossy-but-useful core + raw sidecar.** The canonical model keeps the common core; every source line survives verbatim in a `raw` column, so no mapping decision is irreversible.
 - **Tolerant by construction.** Native formats are undocumented and change silently. Malformed lines are quarantined and counted, unknown record types are kept as opaque events — parsing never hard-fails on content.
 - **The store is a derived cache.** Delete it and nothing is lost; re-ingest rebuilds it from the native stores.
-- **Local-only, no telemetry.** Transcripts contain secrets. The store is `0600` and nothing ever leaves the machine.
+- **Local-only, no telemetry.** Transcripts contain secrets. The store is `0600` and nothing ever leaves the machine — the MCP server is stdio to a local process.
 - **No daemon.** Incremental ingest on invocation, like `git status`.
 
 ### Chinese / CJK search built in
@@ -101,24 +135,25 @@ Most embedded full-text engines silently fail on Chinese: the default tokenizer 
 
 ```
 $ uni search "隔离机制"
-claude-code  opensource/7x24-sourcing-…  2026-07-06  638fc5cb-2  meta
+claude-code  work/sandbox-runner   2026-07-06  9d41e0b7-3  meta
   讨论«隔离机制»的目的和优化方案
 ```
 
 ## Roadmap
 
 1. ~~Canonical store, Claude Code + Codex adapters, unified cross-agent search~~ ✅
-2. **`uni handoff [--to <agent>]`** — distill the latest session into a context bundle (goal, decisions, dead ends, diff state, next steps) the next agent picks up. Deterministic extraction first; optional `--distill` that shells out to an installed agent, so uni-code itself needs no API key.
-3. **`uni serve` (MCP)** — memory + cross-agent session recall as an MCP server every agent can mount; memories distilled *from* ingested sessions.
+2. ~~MCP server + Claude Code plugin — agents recall each other's sessions themselves~~ ✅
+3. **`uni handoff [--to <agent>]`** — distill the latest session into a context bundle (goal, decisions, dead ends, diff state, next steps) the next agent picks up. Deterministic extraction first; optional `--distill` that shells out to an installed agent, so uni-code itself needs no API key.
 4. **More adapters** — Gemini CLI, Cursor, opencode, Copilot CLI. `src/adapters/` is the seam; each adapter ships with a synthetic fixture corpus as contract tests.
 5. **Instructions/config projection** — one source of truth → `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, MCP server lists.
 
 ## Development
 
 ```sh
-npm run dev -- status    # run from source (tsx)
-npm test                 # vitest — adapter + store contract tests over fixtures
-npm run build            # tsc → dist/
+npm run dev -- status                                        # run from source (tsx)
+npm test                                                     # vitest — adapter, store, and MCP protocol tests over fixtures
+npm run build                                                # tsc → dist/
+npx @modelcontextprotocol/inspector node dist/cli.js mcp     # poke the MCP server interactively
 ```
 
 Fixtures in `tests/fixtures/` are **synthetic** — never commit real transcripts.

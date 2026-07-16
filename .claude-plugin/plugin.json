@@ -1,0 +1,14 @@
+{
+  "name": "uni-code",
+  "version": "0.1.0",
+  "description": "Switch back and forth between Claude Code, Codex, and beyond — gives Claude searchable access to every coding-agent session on this machine (local-only, read-only).",
+  "author": {
+    "name": "Lum1104",
+    "url": "https://github.com/Lum1104"
+  },
+  "homepage": "https://github.com/Lum1104/uni-code",
+  "repository": "https://github.com/Lum1104/uni-code",
+  "license": "MIT",
+  "keywords": ["history", "sessions", "search", "codex", "mcp", "recall"],
+  "mcpServers": "./.mcp.json"
+}

@@ -13,11 +13,16 @@ const yellow = (s: string) => (tty ? `\x1b[33m${s}\x1b[0m` : s);
 const HELP = `${bold('uni')} — one layer for your coding agents' history, context, and memory.
 
 Usage:
+  uni mcp                           Serve history to your agents over MCP (stdio)
   uni status                        What agents are on this machine, what's ingested
   uni ingest [-a <agent>]           Pull native session stores into the uni-code store
   uni sessions [-n N] [-p P] [--all]  Unified session list across agents
   uni log <id-prefix> [-n N]        Timeline of one session
   uni search <query> [-n N] [-p P] [-a A]  Full-text search across every agent
+
+Register with an agent (uses each agent's own CLI — uni-code never edits agent config):
+  claude mcp add uni-code -- npx -y uni-code mcp
+  codex mcp add uni-code -- npx -y uni-code mcp
 
 Options:
   -n, --limit <N>     Max rows (sessions: 20, search: 15, log: 40; 0 = no limit)
@@ -93,6 +98,10 @@ export async function main(): Promise<void> {
   const agent = values.agent;
 
   switch (cmd) {
+    case 'mcp': {
+      const { serveMcp } = await import('./mcp.js');
+      return serveMcp();
+    }
     case 'status':
       return cmdStatus();
     case 'ingest':

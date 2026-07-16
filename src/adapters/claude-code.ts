@@ -12,6 +12,11 @@ import { capText, extractTextBlocks, oneLine, projectKeyFor, safeStringify, toIs
  * `journal.jsonl` is workflow bookkeeping (skipped). Line schemas vary by
  * `type` and by CLI version; anything unrecognized becomes a `meta` event.
  */
+/** Fallback-title candidates: skip injected wrappers (<command-name>, <local-command-caveat>, pasted XML). */
+function titleworthy(text: string | null): text is string {
+  return text != null && text.trim().length > 0 && !text.trimStart().startsWith('<');
+}
+
 export class ClaudeCodeAdapter implements Adapter {
   readonly name = 'claude-code';
 
@@ -93,7 +98,7 @@ export class ClaudeCodeAdapter implements Adapter {
           const content = m.content;
           if (typeof content === 'string') {
             push('message', role, content, null);
-            if (role === 'user' && !lineSidechain && firstUserText == null) firstUserText = content;
+            if (role === 'user' && !lineSidechain && firstUserText == null && titleworthy(content)) firstUserText = content;
           } else if (Array.isArray(content)) {
             for (const b of content) {
               if (!b || typeof b !== 'object') continue;
@@ -102,7 +107,7 @@ export class ClaudeCodeAdapter implements Adapter {
                 case 'text': {
                   const text = typeof blk.text === 'string' ? blk.text : null;
                   push('message', role, text, null);
-                  if (role === 'user' && !lineSidechain && firstUserText == null) firstUserText = text;
+                  if (role === 'user' && !lineSidechain && firstUserText == null && titleworthy(text)) firstUserText = text;
                   break;
                 }
                 case 'thinking':

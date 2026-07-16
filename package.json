@@ -1,11 +1,21 @@
 {
   "name": "uni-code",
   "version": "0.1.0",
-  "description": "One local layer for your coding agents' history, context, and memory — Claude Code, Codex, and beyond.",
+  "description": "Switch back and forth between Claude Code, Codex, and beyond — every agent's sessions in one searchable place, served to your agents over MCP.",
   "type": "module",
   "license": "MIT",
+  "author": "Lum1104",
+  "homepage": "https://github.com/Lum1104/uni-code#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lum1104/uni-code.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Lum1104/uni-code/issues"
+  },
   "bin": {
-    "uni": "dist/cli.js"
+    "uni": "dist/cli.js",
+    "uni-code": "dist/cli.js"
   },
   "files": [
     "dist"
@@ -20,12 +30,14 @@
     "prepublishOnly": "npm run build && npm test"
   },
   "keywords": [
-    "coding-agents",
     "claude-code",
     "codex",
+    "mcp",
+    "mcp-server",
+    "coding-agents",
     "session-history",
     "agent-memory",
-    "mcp",
+    "claude-code-plugin",
     "cli"
   ],
   "devDependencies": {

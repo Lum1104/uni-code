@@ -1,0 +1,20 @@
+{
+  "name": "uni-code",
+  "owner": {
+    "name": "Lum1104",
+    "url": "https://github.com/Lum1104"
+  },
+  "metadata": {
+    "description": "uni-code — cross-agent session history for coding agents",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "uni-code",
+      "source": "./",
+      "description": "Switch back and forth between Claude Code, Codex, and beyond — searchable access to every coding-agent session on this machine.",
+      "category": "productivity",
+      "keywords": ["history", "sessions", "search", "codex", "mcp", "recall"]
+    }
+  ]
+}
