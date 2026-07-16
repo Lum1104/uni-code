@@ -162,7 +162,15 @@ export class CodexAdapter implements Adapter {
           // Deliberately not ingested: duplicates response_item content or is telemetry.
           continue;
         case 'compacted':
-          push('meta', null, typeof payload.message === 'string' ? payload.message : null, null);
+          // Context compaction point. payload.message is often empty and the real
+          // summary lives in payload.replacement_history as ENCRYPTED content —
+          // not recoverable; consumers fall back to preserved user prompts (raw keeps it all).
+          push(
+            'compaction',
+            null,
+            typeof payload.message === 'string' && payload.message.trim() ? payload.message : null,
+            null,
+          );
           break;
         default:
           // turn_context, world_state, future types — structure only, raw preserved.

@@ -53,14 +53,17 @@ Registration goes through each agent's own CLI — uni-code never edits your age
 
 ## What your agent can do with it
 
-The MCP server exposes four tools; agents reach for them on their own whenever you reference past work:
+The MCP server exposes five tools; agents reach for them on their own whenever you reference past work:
 
 | tool | the question it answers |
 |---|---|
 | `search_history` | "How did we fix X?" — ranked full-text search over every message, thought, shell command, and tool output, from every agent |
 | `list_sessions` | "What was I working on yesterday?" — unified recent-session list across agents |
 | `read_session` | "Show me that session" — one session's timeline, outcomes-end first |
-| `get_handoff` | "Pick up where I left off" — a ready-made bundle from the latest session: goal, where it ended, files touched, commands run (with failures), errors seen, live git status |
+| `get_handoff` | "Get me up to speed" — a one-page briefing: goal, where it ended, files touched, commands run (with failures), errors seen |
+| `resume_session` | "Continue exactly where I left off" — a true cross-agent resume: the source agent's own compaction summary, reused verbatim, plus everything after it |
+
+`resume_session` is the flagship: what a native `--resume` reloads is never the full history — it's the last compaction summary plus the live window after it. uni-code finds that structure in the native files and rebuilds it agent-neutrally, so Codex can resume a Claude Code session the way Claude Code itself would. (One asymmetry, stated honestly: Claude Code writes its compaction summaries in plaintext and they're reused verbatim; Codex encrypts its summaries, so resuming *from* a compacted Codex session falls back to its preserved user prompts.)
 
 Every query re-ingests changed native files before answering (instant when warm), so results include the session you closed five minutes ago — in the *other* agent. No daemon, nothing to keep running.
 
@@ -71,7 +74,8 @@ The same store, for humans. Use `npx @yuxianglin/uni-code <cmd>`, or `npm i -g @
 | command | what it does |
 |---|---|
 | `uni search <q>` | ranked full-text search — the same engine the agents use |
-| `uni handoff [id]` | context bundle from a session (default: the latest) — pipe it into the next agent |
+| `uni handoff [id]` | one-page briefing from a session (default: the latest) — pipe it into the next agent |
+| `uni resume [id]` | full effective context (compact summary + live window) — a cross-agent resume |
 | `uni sessions` | unified session list across agents, newest first |
 | `uni log <id>` | timeline of one session by id prefix |
 | `uni status` | agents found, files discovered, ingested vs pending, store size |
@@ -147,7 +151,7 @@ claude-code  work/sandbox-runner   2026-07-06  9d41e0b7-3  meta
 
 1. ~~Canonical store, Claude Code + Codex adapters, unified cross-agent search~~ ✅
 2. ~~MCP server + Claude Code plugin — agents recall each other's sessions themselves~~ ✅
-3. ~~**Handoff** — `uni handoff` + the `get_handoff` MCP tool: deterministic context bundles (goal, later asks, where it ended, files touched, commands with failures, errors, live git status) the next agent picks up~~ ✅ — an optional `--distill` polish pass that shells out to an installed agent (so uni-code itself needs no API key) is still planned.
+3. ~~**Handoff & resume** — `uni handoff`/`get_handoff` briefings, plus `uni resume`/`resume_session`: cross-agent resume built from the source agent's own compaction summaries and the live window after them~~ ✅ — an optional `--distill` polish pass that shells out to an installed agent (so uni-code itself needs no API key) is still planned.
 4. **More adapters** — Gemini CLI, Cursor, opencode, Copilot CLI. `src/adapters/` is the seam; each adapter ships with a synthetic fixture corpus as contract tests.
 5. **Instructions/config projection** — one source of truth → `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, MCP server lists.
 

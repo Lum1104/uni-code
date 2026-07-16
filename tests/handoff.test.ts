@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ClaudeCodeAdapter } from '../src/adapters/claude-code';
 import { CodexAdapter } from '../src/adapters/codex';
-import { buildHandoff, commandsRun, errorsSeen, filesTouched } from '../src/handoff';
+import { buildHandoff, buildResume, commandsRun, errorsSeen, filesTouched, renderResume } from '../src/handoff';
 import type { EventRow } from '../src/store';
 import { Store } from '../src/store';
 
@@ -60,6 +60,72 @@ describe('buildHandoff', () => {
   it('throws a helpful error for unknown ids and empty filters', () => {
     expect(() => buildHandoff(store, { id: 'zzzzzz' })).toThrow(/no session matches/);
     expect(() => buildHandoff(store, { project: 'no-such-project' })).toThrow(/no sessions found/);
+  });
+});
+
+describe('buildResume / renderResume', () => {
+  const session = (over: Partial<import('../src/store').SessionRow> = {}) =>
+    ({
+      id: 'codex:test',
+      agent: 'codex',
+      native_id: 'test-session-id',
+      project_key: '/Users/demo/quokka',
+      cwd: '/Users/demo/quokka',
+      git_branch: 'main',
+      started_at: '2026-01-05T11:00:00.000Z',
+      ended_at: '2026-01-05T12:00:00.000Z',
+      title: 'test',
+      sidechain: 0,
+      source_path: '/x',
+      event_count: 3,
+      quarantined: 0,
+      ...over,
+    }) as import('../src/store').SessionRow;
+
+  it('reuses a recoverable compaction summary verbatim and renders only the live window after it', () => {
+    const summary = 'The user asked for a full refactor of the manifest pipeline. Decisions: keep schema v2, drop legacy fields. Next: wire CI.';
+    const md = renderResume(session(), [
+      ev({ seq: 0, kind: 'message', role: 'user', text: 'old message, should be summarized away' }),
+      ev({ seq: 1, kind: 'compaction', text: summary }),
+      ev({ seq: 2, kind: 'message', role: 'user', text: 'now add the CI wiring' }),
+      ev({ seq: 3, kind: 'tool_call', tool_name: 'shell', text: JSON.stringify({ command: 'npm test' }) }),
+      ev({ seq: 4, kind: 'message', role: 'assistant', text: 'CI wired and green.' }),
+    ]);
+    expect(md).toContain("source agent's own summary");
+    expect(md).toContain(summary);
+    expect(md).not.toContain('old message, should be summarized away');
+    expect(md).toContain('now add the CI wiring');
+    expect(md).toContain('CI wired and green.');
+  });
+
+  it('falls back to preserved user prompts when the summary is a bare marker', () => {
+    const md = renderResume(session(), [
+      ev({ seq: 0, kind: 'message', role: 'user', text: 'design the schema' }),
+      ev({ seq: 1, kind: 'compaction', text: 'history compacted' }), // too short to be a summary
+      ev({ seq: 2, kind: 'message', role: 'assistant', text: 'Done.' }),
+    ]);
+    expect(md).toContain('summary not recoverable');
+    expect(md).toContain('- design the schema');
+    expect(md).toContain('Done.');
+  });
+
+  it('treats the whole session as the live window when nothing was compacted', () => {
+    const md = renderResume(session(), [
+      ev({ seq: 0, kind: 'message', role: 'user', text: 'hello' }),
+      ev({ seq: 1, kind: 'thinking', role: 'assistant', text: 'internal, must not leak' }),
+      ev({ seq: 2, kind: 'message', role: 'assistant', text: 'hi there' }),
+    ]);
+    expect(md).toContain('the full session');
+    expect(md).toContain('**User:**');
+    expect(md).toContain('**Assistant:**');
+    expect(md).not.toContain('must not leak');
+  });
+
+  it('resolves sessions from the store like handoff does', () => {
+    const { markdown, session: s } = buildResume(store, { id: 'bbbbbbbb' });
+    expect(s.agent).toBe('codex');
+    expect(markdown).toContain('# Resume — demo/quokka');
+    expect(markdown).toContain('Refactor the quokka_deploy_manifest schema');
   });
 });
 

@@ -8,12 +8,12 @@
  */
 import { createInterface } from 'node:readline';
 import { defaultAdapters } from './adapters/index.js';
-import { buildHandoff } from './handoff.js';
+import { buildHandoff, buildResume } from './handoff.js';
 import type { Adapter } from './model.js';
 import { Store, type EventRow, type SearchHit, type SessionRow } from './store.js';
 import { oneLine, projectKeyFor, truncate } from './util.js';
 
-const SERVER_VERSION = '0.2.0';
+const SERVER_VERSION = '0.3.0';
 const LATEST_PROTOCOL = '2025-06-18';
 const KNOWN_PROTOCOLS = new Set(['2024-11-05', '2025-03-26', LATEST_PROTOCOL]);
 
@@ -103,7 +103,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'get_handoff',
     description:
-      "Get a ready-made context bundle from the user's most recent coding-agent session (any agent): goal, later asks, where it ended, files touched, commands run, errors seen, and live git status. Use it when the user wants to CONTINUE earlier work — 'pick up where I left off', 'continue what I was doing in Claude/Codex', or when they start describing a task another agent was clearly mid-way through. Prefer project='.' to scope to the current project. If the bundle looks like this very conversation, pass the other agent's name or an explicit session id.",
+      "A one-page briefing from the user's most recent coding-agent session (any agent): goal, later asks, where it ended, files touched, commands run (with failures), errors seen. Use it to get ORIENTED on earlier work; for genuinely continuing a session in depth, use resume_session instead. Prefer project='.' to scope to the current project. If the bundle looks like this very conversation, pass the other agent's name or an explicit session id.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -119,6 +119,29 @@ const TOOLS: ToolDef[] = [
           type: 'string',
           enum: ['claude-code', 'codex'],
           description: "Only sessions from this agent — e.g. the agent the user said they were using before.",
+        },
+      },
+    },
+  },
+  {
+    name: 'resume_session',
+    description:
+      "Reconstruct a session's EFFECTIVE CONTEXT to genuinely continue it — a cross-agent resume. Returns the source agent's own compaction summary verbatim (when recoverable) plus a verbatim transcript of everything after the last compaction: exactly what a native resume would reload, made agent-neutral. Larger than get_handoff — use when the user wants to RESUME earlier work ('resume the Claude Code session', 'continue exactly where I left off'), not just get oriented. If the result is this very conversation, pass the other agent's name or an explicit session id.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          description: 'Session id or unique id prefix (from search_history/list_sessions). Default: the latest session.',
+        },
+        project: {
+          type: 'string',
+          description: "Only sessions whose project path contains this substring. Pass '.' for the current project (recommended).",
+        },
+        agent: {
+          type: 'string',
+          enum: ['claude-code', 'codex'],
+          description: 'Only sessions from this agent.',
         },
       },
     },
@@ -267,7 +290,9 @@ export class McpHandler {
       case 'read_session':
         return this.toolRead(args);
       case 'get_handoff':
-        return this.toolHandoff(args);
+        return this.toolBundle(buildHandoff, args);
+      case 'resume_session':
+        return this.toolBundle(buildResume, args);
       default:
         throw new RpcError(-32602, `unknown tool: ${name ?? '(none)'}`);
     }
@@ -323,10 +348,13 @@ export class McpHandler {
     return { text: capLines(lines, 'head').join('\n') };
   }
 
-  private toolHandoff(args: Record<string, unknown>): { text: string; isError?: boolean } {
-    this.refresh(); // the session being handed off is usually the freshest one
+  private toolBundle(
+    build: typeof buildHandoff,
+    args: Record<string, unknown>,
+  ): { text: string; isError?: boolean } {
+    this.refresh(); // the session being continued is usually the freshest one
     try {
-      const { markdown } = buildHandoff(this.getStore(), {
+      const { markdown } = build(this.getStore(), {
         id: str(args.id),
         project: this.resolveProject(str(args.project)),
         agent: str(args.agent),

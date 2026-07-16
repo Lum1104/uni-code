@@ -1,12 +1,15 @@
 /**
- * Handoff bundles — roadmap #3. Deterministically distill one session into a
- * markdown context bundle (goal, latest state, files touched, commands,
- * errors, live git status) that the next agent — any agent — picks up.
- * No LLM involved: extraction is pure projection over canonical events.
+ * Handoff & resume bundles — roadmap #3. Two depths of "continue in another agent":
+ *
+ * - handoff: a one-page briefing (goal, latest state, files, commands, errors).
+ * - resume: the session's EFFECTIVE CONTEXT — the source agent's own compaction
+ *   summary (reused verbatim when recoverable) plus a verbatim transcript of
+ *   everything after the last compaction. What a native `--resume` would load,
+ *   made agent-neutral.
+ *
+ * No LLM involved: extraction is pure projection over canonical events — the
+ * only summarization we ship is the one the source agent already wrote.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import type { EventRow, SessionRow, Store } from './store.js';
 import { oneLine, truncate } from './util.js';
 
@@ -122,24 +125,6 @@ export function errorsSeen(events: EventRow[]): string[] {
   return out.slice(-5);
 }
 
-/** Live `git status` of the session's project, if it still exists here. */
-function gitNow(projectKey: string | null): string[] {
-  if (!projectKey || !existsSync(join(projectKey, '.git'))) return [];
-  try {
-    const raw = execFileSync('git', ['-C', projectKey, 'status', '--porcelain=v1', '--branch'], {
-      encoding: 'utf8',
-      timeout: 3_000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const lines = raw.split('\n').filter(Boolean);
-    const shown = lines.slice(0, 13);
-    if (lines.length > shown.length) shown.push(`… ${lines.length - shown.length} more changed files`);
-    return shown;
-  } catch {
-    return [];
-  }
-}
-
 function fmtDate(iso: string | null): string {
   return iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : '?';
 }
@@ -171,7 +156,6 @@ export function buildHandoff(store: Store, opts: HandoffOptions = {}): Handoff {
   const files = filesTouched(events);
   const commands = commandsRun(events).slice(-8);
   const errors = errorsSeen(events);
-  const git = gitNow(s.project_key);
 
   const md: string[] = [];
   const proj = s.project_key ?? s.cwd ?? 'unknown project';
@@ -204,10 +188,104 @@ export function buildHandoff(store: Store, opts: HandoffOptions = {}): Handoff {
     md.push('', '## Errors seen', '');
     for (const e of errors) md.push(`- ${e}`);
   }
-  if (git.length > 0) {
-    md.push('', '## Git status now (live)', '', '```', ...git, '```');
-  }
   md.push('', '---', `Full timeline: \`uni log ${s.native_id.slice(0, 10)}\` (CLI) or the read_session tool (MCP), id \`${s.native_id.slice(0, 10)}\`.`);
 
   return { markdown: md.join('\n'), session: s };
+}
+
+/* ---------- resume: reconstruct the session's effective context ---------- */
+
+const RESUME_CAP = 40_000;
+const RESUME_MSG_CAP = 3_500;
+const SUMMARY_CAP = 15_000;
+/** A compaction event with at least this much text is a real summary, not a bare marker. */
+const SUMMARY_MIN = 60;
+
+/** Cap a block while preserving its line structure (code blocks, lists). */
+function capBlock(s: string, n: number): string {
+  const t = s.trim();
+  return t.length > n ? `${t.slice(0, n)} …` : t;
+}
+
+/** Transcript rendering for one live-window event; null = not part of the effective context. */
+function transcriptLines(e: EventRow): string[] | null {
+  switch (e.kind) {
+    case 'message': {
+      if (!e.text || e.text.trimStart().startsWith('<')) return null; // injected env/instructions — the target agent has its own
+      const who = e.role === 'user' ? 'User' : e.role === 'assistant' ? 'Assistant' : (e.role ?? 'message');
+      return [`**${who}:**`, capBlock(e.text, RESUME_MSG_CAP), ''];
+    }
+    case 'tool_call':
+      return [`- \`${e.tool_name ?? 'tool'}\` ← ${truncate(oneLine(e.text ?? ''), 140)}`];
+    case 'tool_result':
+      return [`  → ${truncate(oneLine(e.text ?? ''), 140)}`];
+    default:
+      return null; // thinking, meta, compaction markers
+  }
+}
+
+/**
+ * Effective context = the source agent's last compaction summary + everything
+ * after it. With no recoverable summary (Codex encrypts its own) the pre-compact
+ * part falls back to preserved user prompts; with no compaction at all the whole
+ * session is the live window.
+ */
+export function renderResume(s: SessionRow, events: EventRow[]): string {
+  let anchor = -1;
+  let summary: string | null = null;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!;
+    if (e.kind !== 'compaction') continue;
+    if (anchor < 0) anchor = i;
+    if (e.text && e.text.trim().length >= SUMMARY_MIN) {
+      anchor = i;
+      summary = e.text.trim();
+      break;
+    }
+  }
+
+  const md: string[] = [];
+  const proj = s.project_key ?? s.cwd ?? 'unknown project';
+  md.push(`# Resume — ${proj.split('/').filter(Boolean).slice(-2).join('/') || proj}`, '');
+  md.push(
+    `Continuing **${s.agent}** session \`${s.native_id}\` · ${fmtDate(s.started_at)} → ${fmtDate(s.ended_at)} · branch \`${s.git_branch ?? '?'}\` · ${s.event_count} events`,
+  );
+  if (s.title) md.push(`Topic: ${oneLine(s.title)}`);
+  md.push('');
+
+  if (summary) {
+    md.push("## Context up to the last compaction — the source agent's own summary, verbatim", '', capBlock(summary, SUMMARY_CAP), '');
+  } else if (anchor >= 0) {
+    md.push('## Context before the last compaction — summary not recoverable, user prompts preserved instead', '');
+    for (const a of events.slice(0, anchor).filter(isRealUserText).slice(-10)) {
+      md.push(`- ${truncate(oneLine(a.text), 300)}`);
+    }
+    md.push('');
+  }
+
+  const transcript: string[] = [];
+  for (const e of events.slice(anchor + 1)) {
+    const lines = transcriptLines(e);
+    if (lines) transcript.push(...lines);
+  }
+  md.push(`## Live window — ${anchor >= 0 ? 'everything after the last compaction' : 'the full session'}, verbatim`, '');
+
+  const budget = Math.max(4_000, RESUME_CAP - md.join('\n').length);
+  const size = (ls: string[]) => ls.reduce((n, l) => n + l.length + 1, 0);
+  let dropped = 0;
+  const body = [...transcript];
+  while (body.length > 1 && size(body) > budget) {
+    body.shift();
+    dropped++;
+  }
+  if (dropped > 0) md.push(`… ${dropped} older lines trimmed to fit …`, '');
+  md.push(...body);
+  md.push('', '---', `Continue this work. For anything missing: \`uni log ${s.native_id.slice(0, 10)}\` (CLI) or read_session / search_history (MCP).`);
+  return md.join('\n');
+}
+
+/** Build the resume bundle for one session (default: the latest one). */
+export function buildResume(store: Store, opts: HandoffOptions = {}): Handoff {
+  const s = resolveSession(store, opts);
+  return { markdown: renderResume(s, store.eventsFor(s.id, 0)), session: s };
 }

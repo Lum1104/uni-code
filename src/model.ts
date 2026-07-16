@@ -6,7 +6,7 @@
  * doesn't fit is preserved verbatim in `CanonicalEvent.raw`.
  */
 
-export type EventKind = 'message' | 'thinking' | 'tool_call' | 'tool_result' | 'meta';
+export type EventKind = 'message' | 'thinking' | 'tool_call' | 'tool_result' | 'compaction' | 'meta';
 
 /** A discovered source file in an agent's native store. */
 export interface SourceRef {

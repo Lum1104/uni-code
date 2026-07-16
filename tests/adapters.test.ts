@@ -37,7 +37,7 @@ describe('ClaudeCodeAdapter', () => {
       'tool_call', // one assistant line → three events
       'tool_result',
       'meta', // file-history-snapshot
-      'meta', // system compact_boundary
+      'compaction', // system compact_boundary
     ]);
     const toolCall = events.find((e) => e.kind === 'tool_call')!;
     expect(toolCall.toolName).toBe('Bash');
@@ -88,7 +88,7 @@ describe('CodexAdapter', () => {
       'tool_call', // function_call shell
       'tool_result', // function_call_output
       'message', // assistant — via response_item, NOT event_msg
-      'meta', // compacted
+      'compaction', // compacted
     ]);
     expect(events.some((e) => e.raw?.includes('token_count'))).toBe(false); // event_msg dropped
     const call = events.find((e) => e.kind === 'tool_call')!;

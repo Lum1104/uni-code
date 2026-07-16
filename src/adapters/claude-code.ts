@@ -96,6 +96,12 @@ export class ClaudeCodeAdapter implements Adapter {
           const m = (d.message ?? {}) as Record<string, unknown>;
           const role = typeof m.role === 'string' ? m.role : type;
           const content = m.content;
+          if (d.isCompactSummary === true) {
+            // The agent's own /compact summary, injected as a user message —
+            // first-class: it IS the effective context up to this point.
+            push('compaction', role, typeof content === 'string' ? content : extractTextBlocks(content), null);
+            break;
+          }
           if (typeof content === 'string') {
             push('message', role, content, null);
             if (role === 'user' && !lineSidechain && firstUserText == null && titleworthy(content)) firstUserText = content;
@@ -131,7 +137,7 @@ export class ClaudeCodeAdapter implements Adapter {
         }
         case 'system':
           push(
-            'meta',
+            d.subtype === 'compact_boundary' ? 'compaction' : 'meta',
             'system',
             typeof d.content === 'string' ? d.content : typeof d.subtype === 'string' ? d.subtype : null,
             null,

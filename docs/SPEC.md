@@ -78,7 +78,8 @@ All timestamps are ISO 8601 UTC with milliseconds (`2026-01-05T10:00:01.000Z`). 
 - `thinking` — agent reasoning not addressed to the user (Claude thinking blocks, Codex reasoning summaries).
 - `tool_call` — the agent invoking a tool; `tool_name` set; `text` = the arguments (searchable: commands, paths).
 - `tool_result` — output returned to the agent.
-- `meta` — everything else (session metadata, compaction markers, snapshots, titles, unknown record types).
+- `compaction` — a context-compaction point. `text` carries the agent's own compaction summary when it is recoverable in plaintext (Claude Code), else null (Codex encrypts its summaries; the marker still anchors the live window). Events after the last `compaction` are the session's *effective context*.
+- `meta` — everything else (session metadata, snapshots, titles, unknown record types).
 
 ### 5.2 Granularity
 
@@ -123,8 +124,8 @@ parse(ref: SourceRef): ParsedSession | null  // full parse; null = not a session
 
 ### 6.3 Reference mappings (v0)
 
-- **claude-code** (`~/.claude/projects/<flattened-cwd>/*.jsonl`): `user`/`assistant` lines → block-granular events; `system` → `meta` (text = `content` or `subtype`); `summary`/`ai-title` (`aiTitle` field) → `meta` + session title; `agent-*.jsonl` → `sidechain = 1`; all other line types → `meta`.
-- **codex** (`~/.codex/{sessions,archived_sessions}/YYYY/MM/DD/rollout-*.jsonl`, envelope `{timestamp, type, payload}`): `session_meta` → session fields (`payload.id`, `cwd`, `git.branch`, `parent_thread_id` ⇒ sidechain); `response_item` by `payload.type`: `message` → `message`, `reasoning` → `thinking`, `function_call`/`custom_tool_call`/`web_search_call` → `tool_call`, `*_output` → `tool_result`; `compacted`/`turn_context`/unknown → `meta`.
+- **claude-code** (`~/.claude/projects/<flattened-cwd>/*.jsonl`): `user`/`assistant` lines → block-granular events, except lines with `isCompactSummary: true` → one `compaction` event carrying the plaintext summary; `system` with `subtype: "compact_boundary"` → `compaction` (marker; `compactMetadata` survives in raw), other `system` → `meta`; `summary`/`ai-title` (`aiTitle` field) → `meta` + session title; `agent-*.jsonl` → `sidechain = 1`; all other line types → `meta`.
+- **codex** (`~/.codex/{sessions,archived_sessions}/YYYY/MM/DD/rollout-*.jsonl`, envelope `{timestamp, type, payload}`): `session_meta` → session fields (`payload.id`, `cwd`, `git.branch`, `parent_thread_id` ⇒ sidechain); `response_item` by `payload.type`: `message` → `message`, `reasoning` → `thinking`, `function_call`/`custom_tool_call`/`web_search_call` → `tool_call`, `*_output` → `tool_result`; `compacted` → `compaction` (text = `payload.message` when non-empty; `payload.replacement_history` — whose summary item is encrypted — survives in raw); `turn_context`/unknown → `meta`.
 
 ### 6.4 Incremental ingest
 
@@ -149,5 +150,6 @@ Reference store: a single SQLite database, `$UNI_CODE_HOME/store.db` (default `~
 - **Multi-file sessions**: a resumed Codex session writes a second rollout file with the same `session_meta.payload.id`; v0 keeps last-writer-wins per id. Merge-by-native-id or per-file discriminators are candidates for v1.
 - **Single-character CJK queries** are prefix approximations under the §5.5 bigram projection (they match runs *starting* with that character); exact 1-char recall would need unigram co-indexing.
 - **Parent/child links**: sidechain sessions know their parent (Claude Code `sessionId` in lines; Codex `parent_thread_id`) — a `parent_session_id` field is planned once semantics are validated across agents.
+- **Encrypted compaction summaries**: Codex stores its compaction summary as `encrypted_content` inside `compacted.payload.replacement_history` — unrecoverable by design. Cross-agent resume therefore reconstructs the pre-compaction context from preserved plaintext user prompts for Codex sessions, while Claude Code summaries (plaintext, `isCompactSummary`) are reused verbatim.
 - **Native retention vs. derived cache**: agents prune their own native stores over time (observed 2026-07-16: ~90 Claude Code session files deleted between two ingests). uni-code currently keeps previously-ingested sessions whose source files have disappeared, so the store can remember more than the agents do — but that qualifies §7's "derived cache" framing: a rebuild from the natives cannot recover pruned sessions. Candidates for v1: an explicit `uni archive` export, a `retained` flag on sessions whose source vanished, or GC-on-ingest with opt-out.
 - **Memory & handoff planes**: `memories` and handoff bundles are part of the uni-code architecture but intentionally out of scope for spec v0.
