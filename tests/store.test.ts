@@ -35,16 +35,22 @@ describe('Store', () => {
   it('ingests both agents', () => {
     const stats = store.ingestAll(adapters);
     expect(stats.find((s) => s.agent === 'claude-code')?.ingested).toBe(2);
-    expect(stats.find((s) => s.agent === 'codex')?.ingested).toBe(1);
+    expect(stats.find((s) => s.agent === 'codex')?.ingested).toBe(4); // bbbbbbbb + cccccccc chain + dddddddd + eeeeeeee fork
     const counts = store.statusCounts();
     expect(counts.find((c) => c.agent === 'claude-code')?.sessions).toBe(2);
-    expect(counts.find((c) => c.agent === 'codex')?.sessions).toBe(1);
+    expect(counts.find((c) => c.agent === 'codex')?.sessions).toBe(4);
   });
 
-  it('is idempotent: unchanged files are not re-ingested', () => {
+  it('is idempotent: unchanged files are not re-ingested (same-id rollout pairs included)', () => {
     const stats = store.ingestAll(adapters);
     expect(stats.reduce((n, s) => n + s.ingested, 0)).toBe(0);
-    expect(stats.reduce((n, s) => n + s.unchanged, 0)).toBe(3);
+    expect(stats.reduce((n, s) => n + s.unchanged, 0)).toBe(6);
+    // resumed and forked sessions each exist exactly once — no row theft between them
+    expect(store.findSessions('cccccccc')).toHaveLength(1);
+    expect(store.findSessions('eeeeeeee')).toHaveLength(1);
+    const hits = store.search('otterpond_lru_metrics');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(new Set(hits.map((h) => h.session_id)).size).toBe(1);
   });
 
   it('searches across agents in one query', () => {
@@ -57,6 +63,7 @@ describe('Store', () => {
 
   it('excludes sidechain sessions from listings unless --all', () => {
     expect(store.listSessions({}).map((s) => s.id)).not.toContain('claude-code:agent-ab12cd34');
+    expect(store.listSessions({}).map((s) => s.id)).not.toContain('codex:dddddddd-1111-2222-3333-444444444444');
     expect(store.listSessions({ all: true }).map((s) => s.id)).toContain('claude-code:agent-ab12cd34');
   });
 

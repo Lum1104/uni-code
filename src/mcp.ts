@@ -13,7 +13,7 @@ import type { Adapter } from './model.js';
 import { Store, type EventRow, type SearchHit, type SessionRow } from './store.js';
 import { oneLine, projectKeyFor, truncate } from './util.js';
 
-const SERVER_VERSION = '0.3.0';
+const SERVER_VERSION = '0.3.1';
 const LATEST_PROTOCOL = '2025-06-18';
 const KNOWN_PROTOCOLS = new Set(['2024-11-05', '2025-03-26', LATEST_PROTOCOL]);
 

@@ -23,7 +23,12 @@ export class CodexAdapter implements Adapter {
   ) {}
 
   discover(): SourceRef[] {
-    const refs: SourceRef[] = [];
+    // Rollout files are self-contained replays: a resumed session (older CLIs)
+    // writes a SECOND file with the same id in its name, replaying history up
+    // to the resume point. Group by that id and keep only the newest file —
+    // per-file refs would fight over the session row on every ingest.
+    const ROLLOUT_ID = /-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/;
+    const groups = new Map<string, Array<{ path: string; name: string; mtimeMs: number; size: number }>>();
     for (const root of this.roots) {
       if (!existsSync(root)) continue;
       for (const d of readdirSync(root, { recursive: true, withFileTypes: true })) {
@@ -31,11 +36,27 @@ export class CodexAdapter implements Adapter {
         const path = join(d.parentPath, d.name);
         try {
           const st = statSync(path);
-          refs.push({ agent: this.name, path, mtimeMs: st.mtimeMs, size: st.size });
+          const key = ROLLOUT_ID.exec(d.name)?.[1] ?? path;
+          const group = groups.get(key) ?? [];
+          group.push({ path, name: d.name, mtimeMs: st.mtimeMs, size: st.size });
+          groups.set(key, group);
         } catch {
           /* raced deletion */
         }
       }
+    }
+    const refs: SourceRef[] = [];
+    for (const files of groups.values()) {
+      files.sort((a, b) => (a.name < b.name ? -1 : 1)); // filenames start with the timestamp
+      const newest = files[files.length - 1]!;
+      refs.push({
+        agent: this.name,
+        path: newest.path,
+        // Fingerprint spans the whole group, so a new file in the chain (or an
+        // append to any member) is detected without re-parsing stable groups.
+        mtimeMs: Math.max(...files.map((f) => f.mtimeMs)),
+        size: files.reduce((n, f) => n + f.size, 0),
+      });
     }
     return refs;
   }
@@ -53,6 +74,7 @@ export class CodexAdapter implements Adapter {
     let maxTs: string | null = null;
     let firstUserText: string | null = null;
     let sidechain = false;
+    let metaSeen = false;
 
     for (const line of readFileSync(ref.path, 'utf8').split('\n')) {
       const src = line.trim();
@@ -79,13 +101,24 @@ export class CodexAdapter implements Adapter {
 
       switch (d.type) {
         case 'session_meta': {
-          if (typeof payload.id === 'string') nativeId = payload.id;
-          else if (typeof payload.session_id === 'string') nativeId = payload.session_id;
-          if (typeof payload.cwd === 'string') cwd = payload.cwd;
-          const git = (payload.git ?? {}) as Record<string, unknown>;
-          if (typeof git.branch === 'string') gitBranch = git.branch;
-          startedAt = toIso(payload.timestamp) ?? ts;
-          sidechain = payload.parent_thread_id != null; // child thread of a multi-agent run
+          // A forked/resumed rollout REPLAYS the parent's session_meta later in
+          // the file; honoring it would make this session masquerade as its
+          // parent (row collision, ingest ping-pong). Identity = first meta only.
+          if (!metaSeen) {
+            metaSeen = true;
+            if (typeof payload.id === 'string') nativeId = payload.id;
+            else if (typeof payload.session_id === 'string') nativeId = payload.session_id;
+            if (typeof payload.cwd === 'string') cwd = payload.cwd;
+            const git = (payload.git ?? {}) as Record<string, unknown>;
+            if (typeof git.branch === 'string') gitBranch = git.branch;
+            startedAt = toIso(payload.timestamp) ?? ts;
+            // Child thread of a multi-agent run: the parent link is either top-level
+            // (older) or nested under source.subagent.thread_spawn (current CLIs).
+            const src = payload.source;
+            sidechain =
+              payload.parent_thread_id != null ||
+              (src != null && typeof src === 'object' && 'subagent' in (src as Record<string, unknown>));
+          }
           push('meta', null, null, null);
           break;
         }

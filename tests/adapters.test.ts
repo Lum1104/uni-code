@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ClaudeCodeAdapter } from '../src/adapters/claude-code';
 import { CodexAdapter } from '../src/adapters/codex';
@@ -62,12 +63,41 @@ describe('ClaudeCodeAdapter', () => {
 describe('CodexAdapter', () => {
   const adapter = new CodexAdapter([join(FIXTURES, 'codex', 'sessions')]);
 
-  it('discovers rollout files recursively', () => {
-    expect(adapter.discover()).toHaveLength(1);
+  it('discovers rollout files recursively, grouping same-id files into one ref', () => {
+    const refs = adapter.discover();
+    expect(refs).toHaveLength(4); // bbbbbbbb + cccccccc (two files, one group) + dddddddd + eeeeeeee
+    expect(refs.filter((r) => r.path.includes('cccccccc'))).toHaveLength(1);
+  });
+
+  it('keeps its own identity when a forked rollout replays the parent session_meta', () => {
+    const ref = adapter.discover().find((r) => r.path.includes('eeeeeeee'))!;
+    const parsed = adapter.parse(ref)!;
+    expect(parsed.session.id).toBe('codex:eeeeeeee-1111-2222-3333-444444444444'); // NOT the replayed cccccccc
+    expect(parsed.session.startedAt).toBe('2026-01-07T09:00:00.000Z'); // not clobbered by the replayed meta
+    expect(parsed.events.some((e) => e.text?.includes('otterpond_arc_policy'))).toBe(true);
+  });
+
+  it('resolves a resumed session to its newest rollout, fingerprinting the whole group', () => {
+    const ref = adapter.discover().find((r) => r.path.includes('cccccccc'))!;
+    expect(ref.path).toContain('rollout-2026-01-06T10-00-00'); // newest file wins
+    const head = join(FIXTURES, 'codex/sessions/2026/01/06/rollout-2026-01-06T09-00-00-cccccccc-1111-2222-3333-444444444444.jsonl');
+    const tail = join(FIXTURES, 'codex/sessions/2026/01/06/rollout-2026-01-06T10-00-00-cccccccc-1111-2222-3333-444444444444.jsonl');
+    expect(ref.size).toBe(statSync(head).size + statSync(tail).size); // any member changing re-triggers ingest
+    const parsed = adapter.parse(ref)!;
+    expect(parsed.session.id).toBe('codex:cccccccc-1111-2222-3333-444444444444');
+    expect(parsed.events.some((e) => e.text?.includes('otterpond_lru_metrics'))).toBe(true); // continuation kept
+    expect(parsed.events.some((e) => e.text?.includes('eviction policy'))).toBe(true); // replayed history kept
+  });
+
+  it('marks nested subagent thread_spawn sessions as sidechain', () => {
+    const ref = adapter.discover().find((r) => r.path.includes('dddddddd'))!;
+    const parsed = adapter.parse(ref)!;
+    expect(parsed.session.sidechain).toBe(true);
+    expect(parsed.events.every((e) => e.kind === 'meta' || e.sidechain)).toBe(true);
   });
 
   it('parses a rollout into canonical events, skipping the event_msg stream', () => {
-    const parsed = adapter.parse(adapter.discover()[0]!)!;
+    const parsed = adapter.parse(adapter.discover().find((r) => r.path.includes('bbbbbbbb'))!)!;
     const { session, events } = parsed;
 
     expect(session.id).toBe('codex:bbbbbbbb-1111-2222-3333-444444444444');

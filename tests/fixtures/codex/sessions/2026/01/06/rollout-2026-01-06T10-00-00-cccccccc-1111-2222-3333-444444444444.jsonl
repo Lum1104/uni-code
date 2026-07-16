@@ -1,0 +1,5 @@
+{"timestamp":"2026-01-06T10:00:00.000Z","type":"session_meta","payload":{"id":"cccccccc-1111-2222-3333-444444444444","timestamp":"2026-01-06T10:00:00.000Z","cwd":"/Users/demo/otterpond","originator":"codex_cli_rs","cli_version":"0.99.0","source":"cli","git":{"branch":"main"}}}
+{"timestamp":"2026-01-06T09:00:05.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Tune the otterpond_cache eviction policy"}]}}
+{"timestamp":"2026-01-06T09:00:10.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Looking at the cache."}]}}
+{"timestamp":"2026-01-06T10:00:20.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"also add otterpond_lru_metrics"}]}}
+{"timestamp":"2026-01-06T10:00:30.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Added the otterpond_lru_metrics counter."}]}}

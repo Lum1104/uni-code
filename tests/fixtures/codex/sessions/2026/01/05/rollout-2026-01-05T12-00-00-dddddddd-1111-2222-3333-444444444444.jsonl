@@ -1,0 +1,3 @@
+{"timestamp":"2026-01-05T12:00:00.000Z","type":"session_meta","payload":{"id":"dddddddd-1111-2222-3333-444444444444","timestamp":"2026-01-05T12:00:00.000Z","cwd":"/Users/demo/otterpond","originator":"codex-tui","cli_version":"0.99.0","source":{"subagent":{"thread_spawn":{"parent_thread_id":"cccccccc-1111-2222-3333-444444444444"}}}}}
+{"timestamp":"2026-01-05T12:00:05.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"subagent task: scan otterpond eviction hotspots"}]}}
+{"timestamp":"2026-01-05T12:00:10.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Hotspots listed."}]}}
