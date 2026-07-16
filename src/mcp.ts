@@ -8,11 +8,12 @@
  */
 import { createInterface } from 'node:readline';
 import { defaultAdapters } from './adapters/index.js';
+import { buildHandoff } from './handoff.js';
 import type { Adapter } from './model.js';
 import { Store, type EventRow, type SearchHit, type SessionRow } from './store.js';
 import { oneLine, projectKeyFor, truncate } from './util.js';
 
-const SERVER_VERSION = '0.1.0';
+const SERVER_VERSION = '0.2.0';
 const LATEST_PROTOCOL = '2025-06-18';
 const KNOWN_PROTOCOLS = new Set(['2024-11-05', '2025-03-26', LATEST_PROTOCOL]);
 
@@ -97,6 +98,29 @@ const TOOLS: ToolDef[] = [
         },
       },
       required: ['id'],
+    },
+  },
+  {
+    name: 'get_handoff',
+    description:
+      "Get a ready-made context bundle from the user's most recent coding-agent session (any agent): goal, later asks, where it ended, files touched, commands run, errors seen, and live git status. Use it when the user wants to CONTINUE earlier work — 'pick up where I left off', 'continue what I was doing in Claude/Codex', or when they start describing a task another agent was clearly mid-way through. Prefer project='.' to scope to the current project. If the bundle looks like this very conversation, pass the other agent's name or an explicit session id.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          description: 'Session id or unique id prefix (from search_history/list_sessions). Default: the latest session.',
+        },
+        project: {
+          type: 'string',
+          description: "Only sessions whose project path contains this substring. Pass '.' for the current project (recommended).",
+        },
+        agent: {
+          type: 'string',
+          enum: ['claude-code', 'codex'],
+          description: "Only sessions from this agent — e.g. the agent the user said they were using before.",
+        },
+      },
     },
   },
 ];
@@ -242,6 +266,8 @@ export class McpHandler {
         return this.toolSessions(args);
       case 'read_session':
         return this.toolRead(args);
+      case 'get_handoff':
+        return this.toolHandoff(args);
       default:
         throw new RpcError(-32602, `unknown tool: ${name ?? '(none)'}`);
     }
@@ -295,6 +321,20 @@ export class McpHandler {
     const lines = [`${rows.length} most recent sessions (newest first). Use read_session with an id to read one.`, ''];
     for (const r of rows) lines.push(sessionLine(r));
     return { text: capLines(lines, 'head').join('\n') };
+  }
+
+  private toolHandoff(args: Record<string, unknown>): { text: string; isError?: boolean } {
+    this.refresh(); // the session being handed off is usually the freshest one
+    try {
+      const { markdown } = buildHandoff(this.getStore(), {
+        id: str(args.id),
+        project: this.resolveProject(str(args.project)),
+        agent: str(args.agent),
+      });
+      return { text: capLines(markdown.split('\n'), 'head').join('\n') };
+    } catch (err) {
+      return { text: err instanceof Error ? err.message : String(err), isError: true };
+    }
   }
 
   private toolRead(args: Record<string, unknown>): { text: string; isError?: boolean } {

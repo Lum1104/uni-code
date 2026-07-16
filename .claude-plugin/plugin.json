@@ -1,6 +1,6 @@
 {
   "name": "uni-code",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Switch back and forth between Claude Code, Codex, and beyond — gives Claude searchable access to every coding-agent session on this machine (local-only, read-only).",
   "author": {
     "name": "Lum1104",

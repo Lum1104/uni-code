@@ -65,10 +65,10 @@ describe('McpHandler protocol', () => {
     expect(res.result).toEqual({});
   });
 
-  it('lists the three tools with schemas', () => {
+  it('lists the four tools with schemas', () => {
     const res = handler.handle(req(4, 'tools/list')) as any;
     const names = res.result.tools.map((t: { name: string }) => t.name);
-    expect(names).toEqual(['search_history', 'list_sessions', 'read_session']);
+    expect(names).toEqual(['search_history', 'list_sessions', 'read_session', 'get_handoff']);
     for (const t of res.result.tools) expect(t.inputSchema.type).toBe('object');
   });
 
@@ -121,5 +121,13 @@ describe('McpHandler tools', () => {
     const res = callTool(17, 'read_session', { id: 'zzzzzzzz' });
     expect(res.result!.isError).toBe(true);
     expect(res.result!.content[0]!.text).toContain('No session matches');
+  });
+
+  it('get_handoff returns a markdown bundle for the latest session', () => {
+    const text = toolText(18, 'get_handoff', { project: 'demo/quokka' });
+    expect(text).toContain('# Handoff — demo/quokka');
+    expect(text).toContain('Refactor the quokka_deploy_manifest schema');
+    const bad = callTool(19, 'get_handoff', { id: 'zzzzzzzz' });
+    expect(bad.result!.isError).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { defaultAdapters } from './adapters/index.js';
+import { buildHandoff } from './handoff.js';
 import type { SessionRow } from './store.js';
 import { Store, defaultStoreDir } from './store.js';
 import { projectKeyFor, truncate } from './util.js';
@@ -19,6 +20,7 @@ Usage:
   uni sessions [-n N] [-p P] [--all]  Unified session list across agents
   uni log <id-prefix> [-n N]        Timeline of one session
   uni search <query> [-n N] [-p P] [-a A]  Full-text search across every agent
+  uni handoff [id-prefix] [-p P] [-a A]  Context bundle from a session (default: latest) for the next agent
 
 Register with an agent (uses each agent's own CLI — uni-code never edits agent config):
   claude mcp add uni-code -- npx -y @yuxianglin/uni-code mcp
@@ -112,6 +114,8 @@ export async function main(): Promise<void> {
       return cmdLog(positionals[1], limit);
     case 'search':
       return cmdSearch(positionals.slice(1).join(' '), { limit, project, agent });
+    case 'handoff':
+      return cmdHandoff(positionals[1], { project, agent });
     default:
       process.stdout.write(HELP);
       throw new Error(`unknown command: ${cmd}`);
@@ -203,6 +207,17 @@ function cmdLog(prefix: string | undefined, limit?: number): void {
     console.log(dim(`… ${s.event_count - events.length} more (use -n 0 for all)`));
   }
   store.close();
+}
+
+function cmdHandoff(id: string | undefined, opts: { project?: string; agent?: string }): void {
+  const store = new Store();
+  store.ingestAll(defaultAdapters()); // the latest session is usually the one being handed off — stay fresh
+  try {
+    const { markdown } = buildHandoff(store, { id, ...opts });
+    process.stdout.write(`${markdown}\n`);
+  } finally {
+    store.close();
+  }
 }
 
 function cmdSearch(query: string, opts: { limit?: number; project?: string; agent?: string }): void {

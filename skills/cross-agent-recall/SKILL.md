@@ -15,9 +15,10 @@ This machine has uni-code installed: a local, read-only index of every Claude Co
 
 ## How to use it
 
-1. `search_history` with distinctive terms — code identifiers and error strings beat prose; Chinese/Japanese/Korean queries work. Add `project: "."` to scope to the current project.
-2. `read_session` on the best hit's id. Default returns the END of the session (outcomes, conclusions); pass `from_start: true` to see the original goal.
-3. `list_sessions` when there is no search term — e.g. "what was I doing yesterday?".
+1. `get_handoff` when the user wants to CONTINUE earlier work ("pick up where I left off", "continue what I started in Codex") — it returns a ready-made bundle: goal, where it ended, files touched, commands run, errors, live git status. Pass `project: "."`; if the bundle turns out to be this very conversation, pass the other agent's name or an explicit id.
+2. `search_history` with distinctive terms — code identifiers and error strings beat prose; Chinese/Japanese/Korean queries work. Add `project: "."` to scope to the current project.
+3. `read_session` on the best hit's id. Default returns the END of the session (outcomes, conclusions); pass `from_start: true` to see the original goal.
+4. `list_sessions` when there is no search term — e.g. "what was I doing yesterday?".
 
 ## Notes
 
